@@ -13,13 +13,15 @@ namespace BetterFabricatorUI;
 
 public partial class Plugin : IAssemblyPlugin
 {
-    private static Dictionary<Fabricator, GUIDropDown> cachedFabricatorContentPackageFilter = new();
+    public record struct FabricatorData(GUIFrame ModdingFrame, GUIDropDown PackageFilterDropDown);
+
+    private static Dictionary<Fabricator, FabricatorData> _fabricatorDataCache = new();
 
     [HarmonyPatch(declaringType: typeof(Fabricator))]
-    class Patch_Fabricator
+    internal class Patch_Fabricator
     {
         [HarmonyPatch(methodName: nameof(Fabricator.CreateGUI)), HarmonyPostfix]
-        static void ModdingGui(Fabricator __instance)
+        static void CreateGUI_Postfix(Fabricator __instance)
         {
             var fabricator = __instance;
 
@@ -199,22 +201,39 @@ public partial class Plugin : IAssemblyPlugin
                 return true;
             }
 
-            cachedFabricatorContentPackageFilter[fabricator] = contentPackageFilter;
+            _fabricatorDataCache[fabricator] = new(moddingFrame, contentPackageFilter);
+        }
+
+        [HarmonyPatch(methodName: nameof(Fabricator.DrawInputOverLay)), HarmonyPrefix]
+        static bool DrawInputOverLay_Prefix(Fabricator __instance)
+        {
+            return !(_fabricatorDataCache.TryGetValue(__instance, out var fabricatorData)
+                && fabricatorData.PackageFilterDropDown.Dropped);
+        }
+
+        [HarmonyPatch(methodName: nameof(Fabricator.DrawOutputOverLay)), HarmonyPrefix]
+        static void DrawOutputOverLay_Prefix(Fabricator __instance)
+        {
+            if (_fabricatorDataCache.TryGetValue(__instance, out var fabricatorData))
+            {
+                fabricatorData.ModdingFrame.Visible = __instance.tooltip == null;
+            }
         }
 
         [HarmonyPatch(methodName: nameof(Fabricator.FilterEntities)), HarmonyPrefix]
-        static void SkipOriginalTextFilter(ref string filter, out string? __state)
+        static void FilterEntities_Prefix(ref string filter, out string? __state)
         {
             __state = null;
             if (PinyinSearchEnabled)
             {
+                // equivalent to skip the original text filter
                 __state = filter;
                 filter = null!;
             }
         }
 
         [HarmonyPatch(methodName: nameof(Fabricator.FilterEntities)), HarmonyPostfix]
-        static void FurtherFilterEntities(Fabricator __instance, MapEntityCategory? category, string? __state)
+        static void FilterEntities_Postfix(Fabricator __instance, MapEntityCategory? category, string? __state)
         {
             var fabricator = __instance;
             var textFilter = __state;
@@ -233,8 +252,8 @@ public partial class Plugin : IAssemblyPlugin
                 }
             }
 
-            if (!cachedFabricatorContentPackageFilter.TryGetValue(fabricator, out var contentPackageFilter)) { return; }
-            var selectedContentPackages = contentPackageFilter.SelectedDataMultiple.Cast<ContentPackage>().ToHashSet();
+            if (!_fabricatorDataCache.TryGetValue(fabricator, out var fabricatorData)) { return; }
+            var selectedContentPackages = fabricatorData.PackageFilterDropDown.SelectedDataMultiple.Cast<ContentPackage>().ToHashSet();
             if (selectedContentPackages.Count == 0) { return; }
 
             foreach (GUIComponent child in fabricator.itemList.Content.Children)
@@ -256,13 +275,13 @@ public partial class Plugin : IAssemblyPlugin
     }
 
     [HarmonyPatch(declaringType: typeof(Entity))]
-    class Patch_Entity
+    internal class Patch_Entity
     {
         [HarmonyPatch(methodName: nameof(Entity.RemoveAll)), HarmonyPostfix]
-        static void Uncache()
+        static void RemoveAll_Postfix()
         {
-            LuaCsLogger.LogMessage($"[{nameof(BetterFabricatorUI)}] Uncache {cachedFabricatorContentPackageFilter.Count} fabricator(s)");
-            cachedFabricatorContentPackageFilter.Clear();
+            LuaCsLogger.LogMessage($"[{nameof(BetterFabricatorUI)}] Uncache {_fabricatorDataCache.Count} fabricator(s)");
+            _fabricatorDataCache.Clear();
         }
     }
 }
