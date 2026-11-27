@@ -3,10 +3,12 @@ using HarmonyLib;
 
 namespace BetterFabricatorUI;
 
-internal sealed class FabricatorData(GUIFrame moddingFrame, GUIDropDown packageFilter)
+internal sealed class FabricatorData(Fabricator fabricator, GUIFrame moddingFrame, GUIDropDown packageFilter)
 {
+    internal Fabricator Fabricator { get; } = fabricator;
     internal GUIFrame ModdingFrame { get; } = moddingFrame;
     internal GUIDropDown PackageFilter { get; } = packageFilter;
+    internal List<(GUITickBox TickBox, Action SyncWidth)> WidthSyncHandlers { get; } = [];
 }
 
 internal static class FabricatorDataStore
@@ -30,6 +32,7 @@ internal static class FabricatorPatches
 
     private static readonly Vector4 PackageFilterPadding = new(10.0f, 15.0f, 10.0f, 15.0f);
     private static readonly Color PackageFilterHoverColor = new(50, 50, 50, 100);
+    private static readonly List<WeakReference<FabricatorData>> InjectedData = [];
 
     [HarmonyPatch(nameof(Fabricator.CreateGUI))]
     [HarmonyPostfix]
@@ -89,6 +92,8 @@ internal static class FabricatorPatches
         contentPackages.ForEach(contentPackage =>
             contentPackageFilter.AddItem(RichString.Rich(contentPackage.Name).SanitizedValue, contentPackage));
 
+        FabricatorData data = new(__instance, moddingFrame, contentPackageFilter);
+
         contentPackageFilter.ListBox.Content.Children.ForEach(child =>
         {
             if (child.GetChild<GUITickBox>() is not { } tickBox
@@ -106,8 +111,12 @@ internal static class FabricatorPatches
             };
 
             tickBox.ContentWidth = tickBox.Rect.Width;
-            tickBox.RectTransform.ScaleChanged += () => tickBox.ContentWidth = tickBox.Rect.Width;
-            tickBox.RectTransform.SizeChanged += () => tickBox.ContentWidth = tickBox.Rect.Width;
+
+            Action syncWidth = () => tickBox.ContentWidth = tickBox.Rect.Width;
+            tickBox.RectTransform.ScaleChanged += syncWidth;
+            tickBox.RectTransform.SizeChanged += syncWidth;
+            data.WidthSyncHandlers.Add((tickBox, syncWidth));
+
             tickBox.HoverColor = PackageFilterHoverColor;
         });
 
@@ -122,7 +131,8 @@ internal static class FabricatorPatches
 
         GUIButton? categoryButtonAll = __instance.itemCategoryButtons.FirstOrDefault(static button => button.UserData is null);
 
-        FabricatorDataStore.Set(__instance, new FabricatorData(moddingFrame, contentPackageFilter));
+        FabricatorDataStore.Set(__instance, data);
+        RegisterInjectedData(data);
 
         contentPackageFilter.AfterSelected += (_, _) => SetFilterText();
         contentPackageFilter.AfterSelected += (_, _) => FilterByContentPackage();
@@ -290,17 +300,55 @@ internal static class FabricatorPatches
 
     internal static void RemoveInjectedUI()
     {
-        foreach (Item item in Item.ItemList)
+        foreach (WeakReference<FabricatorData> reference in InjectedData)
         {
-            if (item.GetComponent<Fabricator>() is not { } fabricator
-                || FabricatorDataStore.Get(fabricator) is not { } data)
+            if (!reference.TryGetTarget(out FabricatorData? data))
             {
                 continue;
             }
 
-            fabricator.itemCategoryButtons.ForEach(static button => button.Enabled = true);
+            data.PackageFilter.Dropped = false;
+            data.PackageFilter.AfterSelected = null;
+
+            foreach ((GUITickBox tickBox, Action syncWidth) in data.WidthSyncHandlers)
+            {
+                tickBox.RectTransform.ScaleChanged -= syncWidth;
+                tickBox.RectTransform.SizeChanged -= syncWidth;
+                tickBox.OnSecondaryClicked = null;
+            }
+
+            if (GUI.KeyboardDispatcher is { } keyboardDispatcher
+                && ReferenceEquals(keyboardDispatcher.Subscriber, data.PackageFilter))
+            {
+                keyboardDispatcher.Subscriber = null;
+            }
+
+            if (data.PackageFilter.currentHighestParent?.GUIComponent is { } highestParent)
+            {
+                highestParent.OnAddedToGUIUpdateList -= data.PackageFilter.AddListBoxToGUIUpdateList;
+            }
+
+            GUI.RemoveFromUpdateList(data.ModdingFrame, alsoChildren: true);
             data.ModdingFrame.RectTransform.Parent = null;
+
+            data.Fabricator.itemCategoryButtons.ForEach(static button => button.Enabled = true);
         }
+
+        InjectedData.Clear();
+    }
+
+    private static void RegisterInjectedData(FabricatorData data)
+    {
+        for (int i = InjectedData.Count - 1; i >= 0; i--)
+        {
+            if (!InjectedData[i].TryGetTarget(out FabricatorData? existing)
+                || ReferenceEquals(existing.Fabricator, data.Fabricator))
+            {
+                InjectedData.RemoveAt(i);
+            }
+        }
+
+        InjectedData.Add(new WeakReference<FabricatorData>(data));
     }
 
     private static Color GetPackageTextColor(ContentPackage contentPackage)

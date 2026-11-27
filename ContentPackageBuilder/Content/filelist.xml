@@ -1,5 +1,5 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<contentpackage name="BetterFabricatorUI" steamworkshopid="2811300302" corepackage="False" modversion="1.4.3" gameversion="1.15.33.2">
+<contentpackage name="BetterFabricatorUI" steamworkshopid="2811300302" corepackage="False" modversion="1.4.6" gameversion="1.15.33.2">
     <PluginInfo file="%ModDir%/PluginInfo.xml" />
     <Text file="%ModDir%/Texts/English.xml" />
     <Text file="%ModDir%/Texts/SimplifiedChinese.xml" />
