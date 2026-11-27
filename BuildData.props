@@ -1,0 +1,29 @@
+<Project>
+  <PropertyGroup>
+    <ModName>BetterFabricatorUI</ModName>
+    <!-- Used for the RepositoryUrl assembly metadata injected in SharedItems.props (plugin metadata). -->
+    <RepositoryURL>https://github.com/zhu-rengong/Barotrauma-Mod-BetterFabricatorUI</RepositoryURL>
+    <UsePublicizedAssemblies>true</UsePublicizedAssemblies>
+  </PropertyGroup>
+
+  <Import Project="UserBuildData.props" Condition="Exists('UserBuildData.props')" />
+
+  <Import Project="SharedProject\SharedProject.projitems" Label="Shared" />
+  <Import Project="SharedProject\SharedItems.props" />
+
+  <Target Name="CopyFiles" AfterTargets="Build">
+    <ItemGroup>
+      <FilesToCopy Include="$(TargetDir)$(TargetName).dll" />
+      <FilesToCopy Include="$(TargetDir)$(TargetName).deps.json" />
+      <FilesToCopy Include="$(TargetDir)$(TargetName).pdb" />
+    </ItemGroup>
+    <Copy SourceFiles="@(FilesToCopy)" DestinationFolder="$(MSBuildThisFileDirectory)ContentPackageBuilder\Content\bin\$(PlatformName)" />
+  </Target>
+
+  <Target Name="CopyManagedDependencies" AfterTargets="Build" Condition="'$(PkgPinYinConverterCore)' != ''">
+    <ItemGroup>
+      <ManagedDependencyFiles Include="$(PkgPinYinConverterCore)\lib\netstandard2.0\PinYinConverterCore.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ManagedDependencyFiles)" DestinationFolder="$(MSBuildThisFileDirectory)ContentPackageBuilder\Content\bin\Managed" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

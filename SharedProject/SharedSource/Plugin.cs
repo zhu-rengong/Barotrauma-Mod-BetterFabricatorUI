@@ -1,59 +1,30 @@
-﻿using HarmonyLib;
+﻿namespace BetterFabricatorUI;
 
-namespace BetterFabricatorUI;
-
-public partial class Plugin : IAssemblyPlugin
+public sealed partial class Plugin : IBarotraumaPlugin
 {
-    // These are automatically assigned by the plugin service after the Constructor is called
-#pragma warning disable CS8618
-    public IConfigService ConfigService { get; set; }
-    public IPluginManagementService PluginManagementService { get; set; }
-    public ILoggerService LoggerService { get; set; }
-    public IConsoleCommandsService ConsoleCommandsService { get; set; }
-#pragma warning restore CS8618
+    public static readonly IDebugConsole DebugConsoleService = PluginServiceProvider.GetService<IDebugConsole>();
+    public static readonly IHarmonyProvider HarmonyProvider = PluginServiceProvider.GetService<IHarmonyProvider>();
+    public static readonly ISettingsService SettingsService = PluginServiceProvider.GetService<ISettingsService>();
 
-    public ContentPackage _package = null!;
-
-    public Harmony? harmony;
-
-    [MethodImpl(MethodImplOptions.NoOptimization)]
-    public void Initialize()
+    public void Init()
     {
-        // When your plugin is loading, use this instead of the constructor for code relying on
-        // the services above.
-
-        if (!PluginManagementService.TryGetPackageForPlugin<Plugin>(out _package))
-        {
-            LoggerService.LogError("Failed to find package!");
-            return;
-        }
-
-        harmony = new("betterfabricatorui");
-        harmony.PatchAll();
-
-        LoadConfig();
+        HarmonyProvider.PatchAll();
+        InitProjSpecific();
     }
 
-    [MethodImpl(MethodImplOptions.NoOptimization)]
-    public void OnLoadCompleted()
+    public void OnContentLoaded()
     {
-        // After all plugins have loaded
-        // Put code that interacts with other plugins here.
+        OnContentLoadedProjSpecific();
     }
 
-    [MethodImpl(MethodImplOptions.NoOptimization)]
-    public void PreInitPatching()
-    {
-        // Called right after the constructor
-    }
-
-    [MethodImpl(MethodImplOptions.NoOptimization)]
     public void Dispose()
     {
-        // Cleanup your plugin!
-
-        harmony?.UnpatchSelf();
-        harmony = null;
+        DisposeProjSpecific();
     }
 
+    internal partial void InitProjSpecific();
+
+    internal partial void OnContentLoadedProjSpecific();
+
+    internal partial void DisposeProjSpecific();
 }

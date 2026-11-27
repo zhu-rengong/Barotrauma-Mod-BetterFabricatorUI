@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PluginInfos notsyncedinmultiplayer="true">
+  <MainAssemblyInfo assemblypath="%ModDir%/bin/Windows/BetterFabricatorUIClient.dll" platforms="Windows" targets="Client" />
+  <MainAssemblyInfo assemblypath="%ModDir%/bin/Linux/BetterFabricatorUIClient.dll" platforms="Linux" targets="Client" />
+  <MainAssemblyInfo assemblypath="%ModDir%/bin/Mac/BetterFabricatorUIClient.dll" platforms="Mac" targets="Client" />
+  <ExtraAssemblyInfo assemblypath="%ModDir%/bin/Managed/PinYinConverterCore.dll" platforms="Any" targets="Client" />
+</PluginInfos>

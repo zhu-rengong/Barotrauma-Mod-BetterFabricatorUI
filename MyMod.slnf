@@ -1,6 +1,6 @@
 {
   "solution": {
-    "path": "BetterFabricatorUI.sln",
+    "path": "MyMod.sln",
     "projects": [
       "ClientProject\\WindowsClient.csproj",
       "SharedProject\\SharedSource.shproj"
