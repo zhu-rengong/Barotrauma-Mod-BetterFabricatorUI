@@ -13,8 +13,10 @@ internal static class FabricatorDataStore
 {
     private const string Key = "BetterFabricatorUI.FabricatorData";
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     internal static FabricatorData? Get(Fabricator fabricator) => fabricator.GetExtraField<FabricatorData>(Key);
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     internal static void Set(Fabricator fabricator, FabricatorData data) => fabricator.SetExtraField(Key, data);
 }
 
@@ -31,6 +33,7 @@ internal static class FabricatorPatches
 
     [HarmonyPatch(nameof(Fabricator.CreateGUI))]
     [HarmonyPostfix]
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static void CreateGUIPostfix(Fabricator __instance)
     {
         if (__instance.itemList?.Parent is not GUILayoutGroup paddedItemFrame
@@ -203,11 +206,13 @@ internal static class FabricatorPatches
 
     [HarmonyPatch(nameof(Fabricator.DrawInputOverLay))]
     [HarmonyPrefix]
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static bool DrawInputOverLayPrefix(Fabricator __instance)
         => FabricatorDataStore.Get(__instance) is not { PackageFilter.Dropped: true };
 
     [HarmonyPatch(nameof(Fabricator.DrawOutputOverLay))]
     [HarmonyPrefix]
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static void DrawOutputOverLayPrefix(Fabricator __instance)
     {
         if (FabricatorDataStore.Get(__instance) is { } data)
@@ -218,6 +223,7 @@ internal static class FabricatorPatches
 
     [HarmonyPatch(nameof(Fabricator.FilterEntities))]
     [HarmonyPrefix]
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static void FilterEntitiesPrefix(ref string filter, out string? __state)
     {
         __state = null;
@@ -233,6 +239,7 @@ internal static class FabricatorPatches
 
     [HarmonyPatch(nameof(Fabricator.FilterEntities))]
     [HarmonyPostfix]
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static void FilterEntitiesPostfix(Fabricator __instance, string? __state)
     {
         if (Plugin.PinyinSearchEnabled && __state is { } textFilter)
